@@ -53,6 +53,21 @@ if (!k) {
   document.body.appendChild(ld);
   var hideLd = function () { if (!ld.parentNode) return; ld.style.opacity = '0'; setTimeout(function () { if (ld.parentNode) ld.parentNode.removeChild(ld); }, 450); };
   window.addEventListener('message', function (e) { if (e.data === 'vvy-ready') hideLd(); });
+  // Phone Back button: one history entry per app level; Back is passed to the app, which steps back one screen.
+  var cur = 0, ignore = 0;
+  try { history.replaceState({ vvyDepth: 0 }, ''); } catch (x) {}
+  var bc = function (w, m) { try { w.postMessage(m, '*'); } catch (x) {} try { for (var i = 0; i < w.frames.length; i++) bc(w.frames[i], m); } catch (x) {} };
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.vvy !== 'depth') return;
+    var d = e.data.d | 0;
+    if (d > cur) { for (var i = cur + 1; i <= d; i++) history.pushState({ vvyDepth: i }, ''); cur = d; }
+    else if (d < cur) { ignore++; history.go(d - cur); cur = d; }   // the app went back with its own \u2039 button
+  });
+  window.addEventListener('popstate', function (e) {
+    var d = (e.state && e.state.vvyDepth) || 0;
+    if (ignore > 0) { ignore--; cur = d; return; }
+    cur = d; bc(f.contentWindow, { vvy: 'back', d: d });
+  });
   setTimeout(hideLd, 90000);
   var settle = function () { if (window.visualViewport && window.visualViewport.scale > 1.01) return; if (window.scrollX || window.scrollY) window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; };
   window.addEventListener('scroll', settle, { passive: true });
